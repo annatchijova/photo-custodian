@@ -2,24 +2,65 @@
 
 # Photo Custodian
 
-Las colecciones de fotos acumulan copias exactas, exportaciones editadas,
-versiones comprimidas, ráfagas, archivos auxiliares e importaciones repetidas
-desde celulares y computadoras. Borrar solamente por nombre o parecido visual
-puede destruir la única copia valiosa.
+Photo Custodian ayuda a personas afectadas por violencia de género o
+violencia digital a organizar una colección privada de posible evidencia sin
+tener que volver a abrir material angustiante una y otra vez. Inventaría
+archivos sin modificarlos, extrae texto consultable con herramientas locales
+y permite ubicar referencias sin mostrar contenido ni imágenes por defecto.
+También prepara una entrega privada para su abogado/a u otra persona
+profesional autorizada.
 
-Photo Custodian inventaría archivos locales en Linux, agrupa duplicados y
-posibles versiones de fotos, y genera reportes HTML para revisar la colección
-por tandas. También crea un archivo consultable de capturas, papers y otros
-contenidos compatibles. La cuarentena reversible forma parte del plan.
+La persona decide qué se analiza, qué modelo recibe contenido (si elige usar
+uno) y qué comparte. Ollama local permite una interpretación optativa;
+OpenAI requiere una elección explícita y puede recibir texto o imágenes
+seleccionadas. Las propuestas del modelo son pistas sin verificar, nunca
+hechos probados ni conclusiones legales. La entrega actual reúne referencias
+y faltantes de cobertura; todavía no es un informe legal completo. Un
+informe de caso con referencias a las fuentes y revisión humana sigue en el
+plan.
 
-También puede exportar, para un tercero autorizado (por ejemplo la abogada de
-un caso), referencias de revisión, una línea de tiempo de metadatos y
-manifiestos de bytes, sin que la persona usuaria tenga que volver a abrir ni
-exponerse al material original. Estas exportaciones omiten nombres de
-archivo, extractos y contenido multimedia por defecto; ver
-[Preparar una entrega sin abrir el material](#preparar-una-entrega-sin-abrir-el-material).
+La revisión de duplicados y versiones ayuda a conservar los originales y a
+distinguir copias. La cuarentena reversible y las operaciones de modificación
+siguen en el plan. El funcionamiento integral y el análisis remoto aún no se
+verificaron.
 
-El flujo de análisis de contenido está implementado. Su funcionamiento integral, el análisis remoto y el rendimiento con la colección de 3 TB siguen sin verificar.
+## Preparar una revisión privada para tu abogado/a
+
+```bash
+uv sync --locked --extra review
+uv run photo-custodian scan /ruta/a/la/copia-de-trabajo
+uv run photo-custodian analyze --source /ruta/a/la/copia-de-trabajo
+uv run photo-custodian ask "frase que recordás"
+uv run photo-custodian case-handoff --output entrega.html
+```
+
+El análisis predeterminado extrae contenido compatible de forma local. Para
+pedir sugerencias a un modelo instalado, ejecutá `analyze --source /ruta/a/la/copia-de-trabajo --ollama --model MODELO`; `--openai` envía
+contenido seleccionado a OpenAI. La entrega omite imágenes, nombres de
+archivo, extractos y notas libres del modelo. Es un índice privado para
+revisión: la persona y su abogado/a deben verificar fuentes, faltantes y
+pistas propuestas. Conservá los originales por separado; el catálogo y la
+entrega no prueban por sí solos autenticidad ni cadena de custodia.
+
+## Usar la imagen de GitHub Packages
+
+Una vez publicado el package, el contenedor ejecutará la CLI localmente.
+Montá una copia de trabajo en modo solo lectura y una carpeta separada con permiso de escritura para el catálogo
+y los informes. Conservá ambas carpetas en un dispositivo bajo tu control;
+publicar la imagen no sube la evidencia.
+
+```bash
+mkdir -p salida-privada
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v /ruta/a/la/copia-de-trabajo:/evidence:ro -v "$PWD/salida-privada:/work" \
+  ghcr.io/annatchijova/photo-custodian:latest \
+  scan /evidence --catalog /work/catalog.sqlite3
+```
+
+Usá los mismos montajes y la misma ruta de catálogo para `analyze`, `ask` y
+`case-handoff`. El modelo es optativo y requiere elegir el proveedor;
+`--network none` mantiene el uso sin red. La imagen no incluye pesos de
+Whisper instalados en la computadora anfitriona.
 
 ## Ejecutar inventario y duplicados exactos
 

@@ -1,0 +1,61 @@
+name: Publish Photo Custodian image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-,format=short
+            type=semver,pattern={{version}}
+      - uses: docker/build-push-action@v6
+        id: build
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Check installed CLI and local catalog workflow
+        run: |
+          mkdir -p "$RUNNER_TEMP/photo-custodian-smoke/source"
+          printf 'sample local text\n' > "$RUNNER_TEMP/photo-custodian-smoke/source/sample.txt"
+          IMAGE="${{ steps.meta.outputs.tags }}"
+          IMAGE="${IMAGE%%$'\n'*}"
+          docker run --rm --network none --entrypoint photo-custodian "$IMAGE" --version
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$RUNNER_TEMP/photo-custodian-smoke:/work" "$IMAGE" \
+            scan /work/source --catalog /work/catalog.sqlite3
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$RUNNER_TEMP/photo-custodian-smoke:/work" "$IMAGE" \
+            inventory --catalog /work/catalog.sqlite3
+      - name: Push verified image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            docker push "$tag"
+          done <<< "$TAGS"

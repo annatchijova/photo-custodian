@@ -2,25 +2,60 @@
 
 # Photo Custodian
 
-Photo collections accumulate exact copies, edited exports, compressed versions,
-bursts, sidecar files, and files imported repeatedly from phones and computers.
-Deleting by filename or visual resemblance alone can destroy the only valuable
-copy.
+Photo Custodian helps people affected by gender-based or digital violence
+organize a private collection of potential evidence without repeatedly opening
+distressing material. It inventories files read-only, extracts searchable text
+with local tools, and lets the person locate references without displaying
+media or excerpts by default. It can prepare a private review handoff for a
+lawyer or another authorized professional.
 
-Photo Custodian inventories local media, finds duplicates and possible photo
-versions, and generates an offline HTML report for reviewing groups. The report
-records choices for later verification. Reversible quarantine and file mutation
-commands are planned.
+The person controls what is scanned, which model (if any) receives content,
+and what is shared. Local Ollama is available for optional interpretation;
+OpenAI is an explicit opt-in that can transmit selected text or image content.
+Model output is an unverified lead, never a finding of fact or legal conclusion.
+The current handoff contains references and coverage gaps, not a complete
+legal report. A source-linked, human-reviewed case report remains planned.
 
-It also builds a searchable, offline archive of extracted content (OCR, PDF
-text, audio/video transcripts) and can export metadata-only review leads, a
-source-time timeline, and byte manifests for an authorized third party, such
-as counsel in a legal matter, without the user having to reopen or re-expose
-themselves to the underlying material. These exports omit filenames, excerpts
-and media by default; see
-[Export review leads without opening source material](#export-review-leads-without-opening-source-material).
+The existing duplicate and photo-version review helps preserve original files
+and distinguish copies. Reversible quarantine and file mutation commands are
+planned. End-to-end operation and hosted analysis remain unverified.
 
-The archive analysis workflow is implemented. End-to-end operation, hosted analysis and throughput on the 3 TB collection remain unverified.
+## Prepare a private review for counsel
+
+```bash
+uv sync --locked --extra review
+uv run photo-custodian scan /path/to/working-copy
+uv run photo-custodian analyze --source /path/to/working-copy
+uv run photo-custodian ask "remembered phrase"
+uv run photo-custodian case-handoff --output handoff.html
+```
+
+The default analysis extracts supported content locally. To request model
+suggestions, run `analyze --source /path/to/working-copy --ollama --model MODEL`
+with an installed local model; `--openai` sends selected content to OpenAI.
+The handoff omits media, filenames, excerpts and free-text model notes. It is
+a private review index, so the person and their lawyer still need to verify
+the source material, missing coverage and any proposed leads. Preserve the
+originals separately; a catalog or handoff does not establish authenticity or
+chain of custody on its own.
+
+## Run the GitHub container image
+
+After the package is published, the container will run the CLI locally.
+Mount a working copy read-only and a separate writable directory for the catalog and reports. Keep both directories
+on a device you control; publishing the image does not upload your evidence.
+
+```bash
+mkdir -p private-output
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v /path/to/working-copy:/evidence:ro -v "$PWD/private-output:/work" \
+  ghcr.io/annatchijova/photo-custodian:latest \
+  scan /evidence --catalog /work/catalog.sqlite3
+```
+
+Use the same mounts and catalog path for `analyze`, `ask`, and `case-handoff`.
+Model access is optional and requires an explicit provider choice; `--network none` keeps container use offline. Host-installed Whisper weights are not
+included in the image.
 
 ## Run inventory and exact duplicate detection
 
